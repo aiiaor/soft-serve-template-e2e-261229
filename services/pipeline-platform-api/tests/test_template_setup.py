@@ -100,3 +100,9 @@ def test_install_token_rejects_wrong_owner_before_requesting_token(monkeypatch, 
     with pytest.raises(ValueError, match='owner'):
         token_script.install(1, 2, tmp_path / 'key.pem', 'example-owner/independent-platform')
     assert len(requests) == 1
+
+
+def test_ci_image_name_is_unique_to_the_repository():
+    workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+    assert 'images: ghcr.io/${{ github.repository }}-pipeline-status-api' in workflow
+    assert 'images: ghcr.io/${{ github.repository_owner }}/pipeline-status-api' not in workflow

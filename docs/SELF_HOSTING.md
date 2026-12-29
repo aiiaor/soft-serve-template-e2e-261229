@@ -187,4 +187,4 @@ Open the local URL printed by Vite. The UI is served by the development server; 
 
 For the optional Argo CD lab, install Argo CD separately and apply `generated/pipeline-api-argocd.yaml` instead of installing the example API with Helm yourself. The generated Application uses your repository and passes the configured example image to the chart. Use one manager for the same example API release to avoid conflicts.
 
-CI publishes the example orders API image to `ghcr.io/<repository-owner>/pipeline-status-api` on pushes to the repository's default branch, after the API and pipeline test jobs pass. The owner or organization must allow package publishing. It does not automatically publish the platform API or Airflow image, or update deployment image tags.
+CI publishes the example orders API image to `ghcr.io/<repository-owner>/<repository-name>-pipeline-status-api` on pushes to the repository's default branch, after the API and pipeline test jobs pass. The owner or organization must allow package publishing. It does not automatically publish the platform API or Airflow image, or update deployment image tags.
