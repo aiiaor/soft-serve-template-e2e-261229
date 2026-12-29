@@ -1,0 +1,99 @@
+# Which Kubernetes API understands this type of resource.
+apiVersion: apps/v1
+
+# The type of resource you want Kubernetes to create.
+kind: Deployment
+
+# Information that identifies the Deployment itself.
+metadata:
+  name: pipeline-platform-api
+  labels:
+    app: pipeline-platform-api
+
+# The desired configuration for this Deployment.
+spec:
+  replicas: 1
+
+  # Find the Pods that belong to this Deployment.
+  selector:
+    matchLabels:
+      app: pipeline-platform-api
+
+  # Blueprint for the Pods the Deployment creates.
+  template:
+    metadata:
+      # Labels to attach to each created Pod.
+      labels:
+        app: pipeline-platform-api
+
+    # Configuration for each Pod.
+    spec:
+      containers:
+        # Name of the container inside each Pod.
+        - name: pipeline-platform-api
+
+          # Docker image to run.
+          image: "__PLATFORM_API_IMAGE__"
+
+          # When to download the image.
+          imagePullPolicy: IfNotPresent
+
+          # dbt ls reads the profile but does not connect to PostgreSQL.
+          env:
+            - name: DBT_POSTGRES_PASSWORD
+              value: "listing-only"
+            - name: AIRFLOW_API_URL
+              value: "http://airflow-api-server.airflow-lab.svc.cluster.local:8080"
+            - name: AIRFLOW_API_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: airflow-platform-api-credentials
+                  key: username
+                  optional: true
+            - name: AIRFLOW_API_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: airflow-platform-api-credentials
+                  key: password
+                  optional: true
+            - name: PLATFORM_CONTROL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: platform-control-credentials
+                  key: token
+                  optional: true
+            - name: GITHUB_REPOSITORY
+              value: "__GITHUB_REPOSITORY__"
+            - name: GITHUB_BASE_BRANCH
+              value: "__GITHUB_BRANCH__"
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: github-platform-api-credentials
+                  key: token
+                  optional: true
+
+          # Port the application listens on inside the container.
+          ports:
+            - containerPort: 8000
+
+          volumeMounts:
+            - name: dbt-project
+              mountPath: /workspace/git
+              readOnly: true
+        
+        - name: git-sync
+          image: registry.k8s.io/git-sync/git-sync:v4.4.0
+          args:
+            - "__GIT_SYNC_REPO_ARG__"
+            - "__GIT_SYNC_REF_ARG__"
+            - --root=/workspace/git
+            - --link=repo
+            - --period=30s
+          volumeMounts:
+            - name: dbt-project
+              mountPath: /workspace/git
+
+      volumes:
+        - name: dbt-project
+          emptyDir: {}

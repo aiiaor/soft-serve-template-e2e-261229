@@ -1,0 +1,22 @@
+dags:
+  persistence:
+    enabled: false
+  
+  gitSync:
+    enabled: true
+    repo: "__GITHUB_URL__"
+    branch: "__GITHUB_BRANCH__"
+    ref: "__GITHUB_BRANCH__"
+    subPath: data-pipelines/dags
+  
+defaultAirflowRepository: "__AIRFLOW_IMAGE_REPOSITORY__"
+defaultAirflowTag: "__AIRFLOW_IMAGE_TAG__"
+
+images:
+  airflow:
+    pullPolicy: IfNotPresent
+
+secret:
+  - envName: DBT_POSTGRES_PASSWORD
+    secretName: dbt-postgres-credentials
+    secretKey: password

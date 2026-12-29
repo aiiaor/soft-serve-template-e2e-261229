@@ -1,0 +1,140 @@
+name: Soft serve CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-test:
+    name: Test example orders API
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: services/pipeline-status-api
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+
+      - name: Sync Python dependencies
+        run: uv sync --locked
+
+      - name: Run example API tests
+        run: uv run --locked python -m pytest -v
+  
+  test-pipelines:
+    name: Test data pipelines
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: data-pipelines
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+
+      - name: Sync Python dependencies
+        run: uv sync --locked
+
+      - name: Run data pipeline tests
+        run: uv run --locked python -m pytest -v
+
+  test-platform-api:
+    name: Test Soft serve API
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/pipeline-platform-api
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+
+      - name: Sync Python dependencies
+        run: uv sync --locked
+
+      - name: Run Soft serve API tests
+        run: uv run --locked python -m pytest -v
+
+  test-platform-ui:
+    name: Test and build Soft serve UI
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/pipeline-platform-ui
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: services/pipeline-platform-ui/package-lock.json
+
+      - name: Install UI dependencies
+        run: npm ci
+
+      - name: Run Soft serve UI tests
+        run: npm test
+
+      - name: Build Soft serve UI
+        run: npm run build
+
+  build-and-push-image:
+    name: Publish example orders API image
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: [unit-test, test-pipelines]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up multi-architecture emulation
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Generate image tags and labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/pipeline-status-api
+          tags: |
+            type=sha,format=long
+
+      - name: Build and push example API image
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./services/pipeline-status-api
+          file: ./services/pipeline-status-api/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      
